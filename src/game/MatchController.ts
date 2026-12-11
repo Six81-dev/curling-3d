@@ -704,18 +704,20 @@ export class MatchController {
       }
 
       // Preview stone sitting cleanly in front of crouched Deliverer at Hack
-      const hackStoneZ = HACK_Z - 0.80;
+      const hackStoneZ = HACK_Z - 2.35;
       const aimAngle = Math.atan2(-this.targetX, -(FAR_TEE_LINE_Z - RELEASE_Z));
       const previewStone = this.makeStaticStone('preview-hack', this.activeTeam, 0, hackStoneZ);
       previewStone.angle = 0;
       this.sceneMgr.syncStones([...this.stones, previewStone], this.ledOverrides);
 
+      const camPos = cam.camera.position;
       this.sceneMgr.curlers.updateSkip(
         true,
         this.activeTeam,
         this.targetX,
         this.turn,
         null,
+        camPos,
         dt
       );
       this.sceneMgr.curlers.updateDeliverer(
@@ -724,9 +726,11 @@ export class MatchController {
         0,
         hackStoneZ,
         aimAngle,
-        0
+        0,
+        0,
+        camPos
       );
-      this.sceneMgr.curlers.updateSweepers(false, this.activeTeam, 0, 0, 0, 0, 0, dt);
+      this.sceneMgr.curlers.updateSweepers(false, this.activeTeam, 0, 0, 0, 0, 0, camPos, dt);
 
       cam.updateTarget(this.scoutCamActive ? 'HOUSE_SCOUT' : 'HACK_AIM', this.targetX, null, dt);
       cam.step(dt);
@@ -747,13 +751,23 @@ export class MatchController {
         this.chargeDir = 1;
       }
 
-      const hackStoneZ = HACK_Z - 0.80;
+      const hackStoneZ = HACK_Z - 2.35;
       const aimAngle = Math.atan2(-this.targetX, -(FAR_TEE_LINE_Z - RELEASE_Z));
       const previewStone = this.makeStaticStone('preview-hack', this.activeTeam, 0, hackStoneZ);
       this.sceneMgr.syncStones([...this.stones, previewStone], this.ledOverrides);
 
-      this.sceneMgr.curlers.updateSkip(true, this.activeTeam, this.targetX, this.turn, null, dt);
-      this.sceneMgr.curlers.updateDeliverer('crouch', this.activeTeam, 0, hackStoneZ, aimAngle, 0);
+      const camPos = cam.camera.position;
+      this.sceneMgr.curlers.updateSkip(true, this.activeTeam, this.targetX, this.turn, null, camPos, dt);
+      this.sceneMgr.curlers.updateDeliverer(
+        'crouch',
+        this.activeTeam,
+        0,
+        hackStoneZ,
+        aimAngle,
+        0,
+        this.chargeRatio,
+        camPos
+      );
 
       cam.updateTarget('HACK_AIM', this.targetX, null, dt);
       cam.step(dt);
@@ -770,7 +784,7 @@ export class MatchController {
       const u = Math.min(1, this.deliveryTimer / this.deliveryDuration);
       const ease = u * u * (3 - 2 * u);
 
-      const startZ = HACK_Z - 0.80;
+      const startZ = HACK_Z - 2.35;
       const stoneZ = startZ + (RELEASE_Z - startZ) * ease;
       const aimAngle = Math.atan2(-this.targetX, -(FAR_TEE_LINE_Z - RELEASE_Z));
 
@@ -778,14 +792,17 @@ export class MatchController {
       slidingPreview.angle = (this.turn === 'cw' ? -1 : 1) * ease * 0.45;
       this.sceneMgr.syncStones([...this.stones, slidingPreview], this.ledOverrides);
 
-      this.sceneMgr.curlers.updateSkip(true, this.activeTeam, this.targetX, this.turn, stoneZ, dt);
+      const camPos = cam.camera.position;
+      this.sceneMgr.curlers.updateSkip(true, this.activeTeam, this.targetX, this.turn, stoneZ, camPos, dt);
       this.sceneMgr.curlers.updateDeliverer(
         'slide',
         this.activeTeam,
         0,
         stoneZ,
         aimAngle,
-        u
+        u,
+        this.chargeRatio,
+        camPos
       );
 
       cam.updateTarget('DELIVERY_FOLLOW', this.targetX, { x: 0, z: stoneZ }, dt);
@@ -857,14 +874,15 @@ export class MatchController {
 
       this.sceneMgr.syncStones(this.stones, this.ledOverrides);
 
-      // Update Deliverer fade-out right after release, Skip stepping clear, and Sweepers
-      this.sceneMgr.curlers.updateDeliverer('hidden', this.activeTeam, 0, 0, 0, 1);
+      const camPos = cam.camera.position;
+      this.sceneMgr.curlers.updateDeliverer('hidden', this.activeTeam, 0, 0, 0, 1, 0, camPos);
       this.sceneMgr.curlers.updateSkip(
         true,
         this.activeTeam,
         this.targetX,
         this.turn,
         activeStone ? activeStone.z : -15,
+        camPos,
         dt
       );
 
@@ -885,6 +903,7 @@ export class MatchController {
           activeSpd,
           this.sweepState.intensity,
           this.sweepState.bias,
+          camPos,
           dt * simSpeedMult
         );
 
@@ -895,7 +914,7 @@ export class MatchController {
           }
         }
       } else {
-        this.sceneMgr.curlers.updateSweepers(false, this.activeTeam, 0, 0, 0, 0, 0, dt);
+        this.sceneMgr.curlers.updateSweepers(false, this.activeTeam, 0, 0, 0, 0, 0, camPos, dt);
       }
 
       const camTarget: CameraMode = this.scoutCamActive
@@ -940,6 +959,7 @@ export class MatchController {
       cam.step(dt);
     }
 
+    arena.updateArenaAnimations(dt, this.elapsed);
     this.sceneMgr.particles.update(dt, this.elapsed);
     this.syncHUD();
   }
@@ -947,7 +967,17 @@ export class MatchController {
   private enterSettling(): void {
     this.phase = 'SETTLING';
     this.settleTimer = 0.65;
-    this.sceneMgr.curlers.updateSweepers(false, this.activeTeam, 0, 0, 0, 0, 0, 0.016);
+    this.sceneMgr.curlers.updateSweepers(
+      false,
+      this.activeTeam,
+      0,
+      0,
+      0,
+      0,
+      0,
+      this.sceneMgr.cameraDirector.camera.position,
+      0.016
+    );
 
     if (this.activeStoneId) {
       const resolution = resolveShotRules(
@@ -977,6 +1007,7 @@ export class MatchController {
             ? 0.95
             : 0.65
         );
+        this.sceneMgr.getArena().triggerCrowdCheer(2.6);
       } else if (
         resolution.callout === 'FGZ_VIOLATION' ||
         resolution.callout === 'HOG_LINE'
@@ -1037,6 +1068,7 @@ export class MatchController {
 
     if (result.points > 0) {
       this.sound.playCrowdCheer(1.0);
+      this.sceneMgr.getArena().triggerCrowdCheer(3.2);
     }
 
     const isTie = this.redTotal === this.yellowTotal;

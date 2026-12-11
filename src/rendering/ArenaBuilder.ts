@@ -29,6 +29,8 @@ export interface ArenaElements {
     closestStone: { x: number; z: number } | null
   ) => void;
   clearScoringVisuals: () => void;
+  updateArenaAnimations: (dt: number, elapsed: number) => void;
+  triggerCrowdCheer: (durationSec?: number) => void;
   setQuality: (quality: GraphicsQuality) => void;
   dispose: () => void;
 }
@@ -800,6 +802,174 @@ export function buildArena(
     }
   };
 
+  // =========================================================================
+  // 9. NANO BANANA CHEERING CROWD CUTOUTS, TV CREWS & OFFICIALS
+  // =========================================================================
+  const spriteUnitGeo = track(new THREE.PlaneGeometry(1, 1));
+  spriteUnitGeo.translate(0, 0.5, 0);
+  const propShadowGeo = track(new THREE.PlaneGeometry(1, 1));
+  const propShadowMat = track(
+    new THREE.MeshBasicMaterial({
+      map: textures.contactShadowMap,
+      transparent: true,
+      opacity: 0.55,
+      depthWrite: false,
+    })
+  );
+
+  const makeCutoutMat = (tex: THREE.Texture, emissiveGain: number = 0.36) =>
+    track(
+      new THREE.MeshStandardMaterial({
+        map: tex,
+        emissive: 0xffffff,
+        emissiveMap: tex,
+        emissiveIntensity: emissiveGain,
+        roughness: 0.85,
+        metalness: 0.0,
+        transparent: true,
+        alphaTest: 0.24,
+        depthWrite: true,
+        side: THREE.DoubleSide,
+      })
+    );
+
+  const fanA = textures.sprites.crowd_fans_a;
+  const fanB = textures.sprites.crowd_fans_b;
+  const fanAMat = makeCutoutMat(fanA.texture, 0.34);
+  const fanBMat = makeCutoutMat(fanB.texture, 0.34);
+
+  const crowdStrips: Array<{ mesh: THREE.Mesh; baseY: number; phase: number }> = [];
+  const addCrowdStrip = (
+    useB: boolean,
+    x: number,
+    y: number,
+    z: number,
+    rotY: number,
+    height: number,
+    flipX: boolean,
+    phase: number
+  ) => {
+    const asset = useB ? fanB : fanA;
+    const mesh = new THREE.Mesh(spriteUnitGeo, useB ? fanBMat : fanAMat);
+    mesh.position.set(x, y, z);
+    mesh.rotation.y = rotY;
+    mesh.scale.set((flipX ? -1 : 1) * height * asset.aspect, height, 1);
+    mesh.renderOrder = 3;
+    root.add(mesh);
+    crowdStrips.push({ mesh, baseY: y, phase });
+  };
+
+  // Far End Boards foreground cheering spectators (2 staggered parallax rows)
+  const farEndXs = [-9.8, -6.5, -3.25, 0, 3.25, 6.5, 9.8];
+  farEndXs.forEach((fx, idx) => {
+    addCrowdStrip(idx % 2 === 1, fx, 0.68, -23.52, 0, 1.38, idx % 3 === 0, idx * 0.85);
+    addCrowdStrip(idx % 2 === 0, fx + 1.4, 1.05, -24.28, 0, 1.46, idx % 2 === 0, idx * 1.15 + 0.5);
+  });
+
+  // Left & Right Sidelines cheering spectators behind acrylic glass
+  const sideZs = [-19.5, -15.0, -10.5, -6.0, -1.5, 3.0, 7.5, 12.0, 16.5];
+  for (const xSign of [-1, 1]) {
+    const baseRotY = xSign === -1 ? Math.PI / 2 : -Math.PI / 2;
+    sideZs.forEach((sz, idx) => {
+      addCrowdStrip(
+        (idx + (xSign > 0 ? 1 : 0)) % 2 === 1,
+        xSign * 8.32,
+        0.68,
+        sz,
+        baseRotY,
+        1.36,
+        idx % 2 === 1,
+        idx * 0.72 + (xSign > 0 ? 1.4 : 0)
+      );
+      addCrowdStrip(
+        (idx + (xSign > 0 ? 0 : 1)) % 2 === 1,
+        xSign * 9.08,
+        1.06,
+        sz + 1.8,
+        baseRotY,
+        1.45,
+        idx % 2 === 0,
+        idx * 0.95 + 0.3
+      );
+    });
+  }
+
+  // Sideline Broadcast TV Camera Crews (far house left & right)
+  const tvAsset = textures.sprites.tv_camera_crew;
+  const tvMat = makeCutoutMat(tvAsset.texture, 0.38);
+  const tvDepthMat = track(
+    new THREE.MeshDepthMaterial({
+      depthPacking: THREE.RGBADepthPacking,
+      map: tvAsset.texture,
+      alphaTest: 0.28,
+    })
+  );
+  const placeSidelineProp = (
+    asset: { texture: THREE.Texture; aspect: number },
+    mat: THREE.MeshStandardMaterial,
+    depthMat: THREE.MeshDepthMaterial,
+    x: number,
+    z: number,
+    rotY: number,
+    height: number,
+    flipX: boolean,
+    shadowW: number
+  ) => {
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    g.rotation.y = rotY;
+    const card = new THREE.Mesh(spriteUnitGeo, mat);
+    card.scale.set((flipX ? -1 : 1) * height * asset.aspect, height, 1);
+    card.castShadow = true;
+    card.customDepthMaterial = depthMat;
+    g.add(card);
+
+    const sh = new THREE.Mesh(propShadowGeo, propShadowMat);
+    sh.rotation.x = -Math.PI / 2;
+    sh.position.y = 0.004;
+    sh.scale.set(shadowW, shadowW * 0.55, 1);
+    sh.renderOrder = 4;
+    g.add(sh);
+    root.add(g);
+  };
+
+  // TV camera lens in sprite points left (-X); flipping on -X sideline aims lens right into house
+  placeSidelineProp(tvAsset, tvMat, tvDepthMat, -7.02, -17.3, 0.42, 1.82, true, 1.15);
+  placeSidelineProp(tvAsset, tvMat, tvDepthMat, 7.02, -14.6, -0.45, 1.82, false, 1.15);
+
+  // Olympic Curling Umpire Officials near far backline & far hog line
+  const offAsset = textures.sprites.curling_official;
+  const offMat = makeCutoutMat(offAsset.texture, 0.38);
+  const offDepthMat = track(
+    new THREE.MeshDepthMaterial({
+      depthPacking: THREE.RGBADepthPacking,
+      map: offAsset.texture,
+      alphaTest: 0.28,
+    })
+  );
+  placeSidelineProp(offAsset, offMat, offDepthMat, 3.05, -21.75, -0.25, 1.76, false, 0.72);
+  placeSidelineProp(offAsset, offMat, offDepthMat, -3.15, -10.95, 0.35, 1.76, true, 0.72);
+
+  let cheerTimer = 0;
+  const triggerCrowdCheer = (durationSec: number = 2.6) => {
+    cheerTimer = Math.max(cheerTimer, durationSec);
+  };
+
+  const updateArenaAnimations = (dt: number, elapsed: number) => {
+    if (cheerTimer > 0) {
+      cheerTimer = Math.max(0, cheerTimer - dt);
+    }
+    const cheerBoost = cheerTimer > 0 ? Math.min(1, cheerTimer * 0.75) : 0;
+
+    for (let i = 0; i < crowdStrips.length; i++) {
+      const strip = crowdStrips[i];
+      const gentleSway = Math.sin(elapsed * 1.4 + strip.phase) * 0.014;
+      const cheerBounce =
+        cheerBoost > 0 ? Math.abs(Math.sin(elapsed * 9.5 + strip.phase)) * 0.14 * cheerBoost : 0;
+      strip.mesh.position.y = strip.baseY + gentleSway + cheerBounce;
+    }
+  };
+
   const setQuality = (quality: GraphicsQuality) => {
     reflector.visible = quality !== 'performance';
   };
@@ -825,6 +995,8 @@ export function buildArena(
     clearAimRibbon,
     updateScoringVisuals,
     clearScoringVisuals,
+    updateArenaAnimations,
+    triggerCrowdCheer,
     setQuality,
     dispose,
   };

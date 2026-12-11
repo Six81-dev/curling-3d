@@ -54,9 +54,9 @@ export class CameraDirector {
     this.mode = mode;
 
     if (mode === 'HACK_AIM') {
-      this.desiredPos.set(targetX * 0.22 + 0.62, 1.62, HACK_Z + 1.45);
-      this.desiredLook.set(targetX * 0.65, 0.18, -13.5);
-      this.desiredFov = 41;
+      this.desiredPos.set(targetX * 0.22 + 0.72, 1.50, HACK_Z + 1.75);
+      this.desiredLook.set(targetX * 0.55, -0.45, -5.5);
+      this.desiredFov = 45;
     } else if (mode === 'HOUSE_SCOUT') {
       this.desiredPos.set(0, 7.65, FAR_TEE_LINE_Z + 2.25);
       this.desiredLook.set(0, 0.0, FAR_TEE_LINE_Z + 0.15);

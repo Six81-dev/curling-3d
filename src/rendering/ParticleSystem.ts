@@ -98,6 +98,12 @@ export class ParticleSystem {
     scene.add(this.mistPoints);
   }
 
+  public setSpriteTexture(tex: THREE.Texture): void {
+    this.burstMat.map = tex;
+    this.burstMat.size = 0.16;
+    this.burstMat.needsUpdate = true;
+  }
+
   private createFrostSprite(): THREE.CanvasTexture {
     const c = document.createElement('canvas');
     c.width = 64;

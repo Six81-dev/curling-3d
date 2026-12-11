@@ -1,0 +1,68 @@
+{
+  "skip_red": {
+    "file": "skip_red.png",
+    "width": 266,
+    "height": 768,
+    "aspect": 0.34635
+  },
+  "skip_gold": {
+    "file": "skip_gold.png",
+    "width": 305,
+    "height": 768,
+    "aspect": 0.39714
+  },
+  "deliverer_red": {
+    "file": "deliverer_red.png",
+    "width": 768,
+    "height": 479,
+    "aspect": 1.60334
+  },
+  "deliverer_gold": {
+    "file": "deliverer_gold.png",
+    "width": 768,
+    "height": 527,
+    "aspect": 1.45731
+  },
+  "sweeper_red": {
+    "file": "sweeper_red.png",
+    "width": 495,
+    "height": 768,
+    "aspect": 0.64453
+  },
+  "sweeper_gold": {
+    "file": "sweeper_gold.png",
+    "width": 586,
+    "height": 768,
+    "aspect": 0.76302
+  },
+  "crowd_fans_a": {
+    "file": "crowd_fans_a.png",
+    "width": 1024,
+    "height": 469,
+    "aspect": 2.18337
+  },
+  "crowd_fans_b": {
+    "file": "crowd_fans_b.png",
+    "width": 1024,
+    "height": 462,
+    "aspect": 2.21645
+  },
+  "tv_camera_crew": {
+    "file": "tv_camera_crew.png",
+    "width": 435,
+    "height": 756,
+    "aspect": 0.5754
+  },
+  "curling_official": {
+    "file": "curling_official.png",
+    "width": 255,
+    "height": 768,
+    "aspect": 0.33203
+  },
+  "frost_spray": {
+    "file": "frost_spray.png",
+    "width": 256,
+    "height": 256,
+    "aspect": 1.0
+  }
+}

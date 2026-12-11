@@ -32,6 +32,18 @@ export interface JumbotronState {
   shotStatusText: string;
 }
 
+export interface SpriteAsset {
+  texture: THREE.Texture;
+  aspect: number;
+}
+
+interface SpriteManifestEntry {
+  file: string;
+  width: number;
+  height: number;
+  aspect: number;
+}
+
 export class TextureManager {
   public envMap!: THREE.Texture;
   public graniteMap!: THREE.Texture;
@@ -47,6 +59,8 @@ export class TextureManager {
   public jumbotronMap!: THREE.CanvasTexture;
   public bannerMaps: THREE.CanvasTexture[] = [];
   public contactShadowMap!: THREE.CanvasTexture;
+  public frostSprayMap!: THREE.Texture;
+  public sprites: Record<string, SpriteAsset> = {};
 
   private crestImage: HTMLImageElement | null = null;
   private underIceCanvas!: HTMLCanvasElement;
@@ -63,15 +77,20 @@ export class TextureManager {
     const base = import.meta.env.BASE_URL || './';
     const texUrl = (name: string) => `${base}textures/${name}`.replace(/\/+/g, '/').replace(':/', '://');
 
-    const loadTex = (filename: string, isColor: boolean): Promise<THREE.Texture> =>
+    const loadTex = (
+      filename: string,
+      isColor: boolean,
+      clampEdge: boolean = false
+    ): Promise<THREE.Texture> =>
       new Promise((resolve, reject) => {
         loader.load(
           texUrl(filename),
           (tex) => {
             tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-            tex.wrapS = THREE.RepeatWrapping;
-            tex.wrapT = THREE.RepeatWrapping;
+            tex.wrapS = clampEdge ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
+            tex.wrapT = clampEdge ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
             tex.anisotropy = this.maxAnisotropy;
+            tex.generateMipmaps = true;
             resolve(tex);
           },
           undefined,
@@ -88,6 +107,11 @@ export class TextureManager {
         img.src = texUrl(filename);
       });
 
+    const spriteManifestPromise = fetch(texUrl('sprites/manifest.json')).then((res) => {
+      if (!res.ok) throw new Error(`Failed to load sprites/manifest.json (${res.status})`);
+      return res.json() as Promise<Record<string, SpriteManifestEntry>>;
+    });
+
     const [
       envEquirect,
       graniteMap,
@@ -98,6 +122,7 @@ export class TextureManager {
       icePebbleRoughness,
       crowdStandsMap,
       crestImg,
+      spriteManifest,
     ] = await Promise.all([
       loadTex('arena_env_reflection.jpg', true),
       loadTex('ailsa_craig_granite.jpg', true),
@@ -108,7 +133,17 @@ export class TextureManager {
       loadTex('ice_pebble_roughness.png', false),
       loadTex('arena_crowd_stands.jpg', true),
       loadImg('tournament_ice_crest.png'),
+      spriteManifestPromise,
     ]);
+
+    const spriteEntries = await Promise.all(
+      Object.entries(spriteManifest).map(async ([key, meta]) => {
+        const tex = await loadTex(`sprites/${meta.file}`, true, true);
+        return [key, { texture: tex, aspect: meta.aspect }] as const;
+      })
+    );
+    this.sprites = Object.fromEntries(spriteEntries);
+    this.frostSprayMap = this.sprites.frost_spray.texture;
 
     // Configure tiling for PBR surfaces
     graniteMap.repeat.set(2, 2);
@@ -552,6 +587,7 @@ export class TextureManager {
       this.jumbotronMap,
       this.contactShadowMap,
       ...this.bannerMaps,
+      ...Object.values(this.sprites).map((s) => s.texture),
     ];
     textures.forEach((t) => t?.dispose());
   }

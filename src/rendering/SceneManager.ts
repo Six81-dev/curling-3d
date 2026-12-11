@@ -22,7 +22,7 @@ export class SceneManager {
   public readonly scene: THREE.Scene;
   public readonly textures: TextureManager;
   public readonly cameraDirector: CameraDirector;
-  public readonly curlers: CurlerRigManager;
+  public curlers!: CurlerRigManager;
   public readonly particles: ParticleSystem;
   public readonly isSoftwareRenderer: boolean;
 
@@ -94,7 +94,6 @@ export class SceneManager {
     this.composer.addPass(new OutputPass());
 
     this.textures = new TextureManager();
-    this.curlers = new CurlerRigManager(this.scene);
     this.particles = new ParticleSystem(this.scene);
 
     this.setupLighting();
@@ -109,6 +108,8 @@ export class SceneManager {
     this.scene.environmentIntensity = 0.85;
 
     this.arena = buildArena(this.scene, this.textures, this.quality);
+    this.curlers = new CurlerRigManager(this.scene, this.textures);
+    this.particles.setSpriteTexture(this.textures.frostSprayMap);
     this.stoneFactory = new StoneMeshFactory(this.textures);
     this.setQuality(this.quality);
     this.requestShadowUpdate();
@@ -286,7 +287,7 @@ export class SceneManager {
     this.clearAllStones();
     this.stoneFactory?.dispose();
     this.arena?.dispose();
-    this.curlers.dispose();
+    this.curlers?.dispose();
     this.particles.dispose();
     this.textures.dispose();
     this.composer.dispose();
